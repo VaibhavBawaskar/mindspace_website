@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Forgot Password — MindSpace</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #ffffff; }
+        .input-group { position: relative; margin-top: 1.5rem; }
+        .input-field {
+            width: 100%; padding: 0.8rem 1rem; border: 1px solid #d1d5db;
+            border-radius: 0.5rem; outline: none; transition: border-color 0.2s;
+        }
+        .input-field:focus { border-color: #132e2a; }
+        .input-label {
+            position: absolute; left: 0.8rem; top: -0.6rem;
+            background: white; padding: 0 0.4rem; font-size: 0.85rem;
+            color: #4b5563; font-weight: 500;
+        }
+        .btn-submit {
+            background-color: #132e2a; color: white; width: 100%;
+            padding: 0.8rem; border-radius: 0.5rem; font-weight: 600;
+            margin-top: 1.5rem; transition: all 0.2s;
+        }
+        .btn-submit:hover { opacity: 0.9; }
+        .btn-submit:disabled { background-color: #9ca3af; cursor: not-allowed; }
+
+        .divider {
+            display: flex; align-items: center; text-align: center;
+            margin: 2rem 0; color: #9ca3af; font-size: 0.9rem;
+        }
+        .divider::before, .divider::after { content: ''; flex: 1; border-bottom: 1px solid #e5e7eb; }
+        .divider:not(:empty)::before { margin-right: .5em; }
+        .divider:not(:empty)::after { margin-left: .5em; }
+
+        .google-btn {
+            display: flex; align-items: center; justify-content: center;
+            width: 100%; padding: 0.8rem; border: 1px solid #d1d5db;
+            border-radius: 0.5rem; transition: background-color 0.2s;
+        }
+        .google-btn:hover { background-color: #f9fafb; }
+        .illustration-bg {
+            background-color: #f3f4f6; border-radius: 2rem;
+            display: flex; align-items: center; justify-content: center;
+            height: 100%; min-height: 500px; overflow: hidden;
+        }
+
+        /* Flash Message Animation */
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+        .fade-in { animation: fadeIn 0.4s ease-out; }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+<div class="max-w-6xl w-full grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
+    <div class="px-4 md:px-12">
+        <a href="{{ url_for('login') }}" class="flex items-center text-gray-600 hover:text-black mb-8 transition">
+            <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" class="mr-2">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+            </svg>
+            <span class="font-semibold text-sm">Back to login</span>
+        </a>
+
+        <h1 class="text-4xl font-extrabold text-gray-900 mb-4">Forgot your password?</h1>
+        <p class="text-gray-500 font-medium mb-8 leading-relaxed">
+            Don't worry, happens to all of us. Enter your email below to recover your password
+        </p>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        {% for category, message in messages %}
+        <div class="mb-6 p-4 rounded-lg text-sm font-bold border flex items-center fade-in
+                {% if category == 'success' %} bg-emerald-50 text-emerald-700 border-emerald-200
+                {% elif category == 'danger' %} bg-red-50 text-red-700 border-red-200
+                {% else %} bg-blue-50 text-blue-700 border-blue-200 {% endif %}">
+
+            <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+            </svg>
+            {{ message }}
+        </div>
+        {% endfor %}
+        {% endif %}
+        {% endwith %}
+
+        <form id="forgotForm" action="{{ url_for('forgot_password') }}" method="POST">
+            <div class="input-group">
+                <label class="input-label">Email</label>
+                <input type="email" name="email" class="input-field" placeholder="Enter your email@gmail.com" required>
+            </div>
+            <button type="submit" id="submitBtn" class="btn-submit">Submit</button>
+        </form>
+
+        <div class="divider">Or login with</div>
+        <button class="google-btn">
+            <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/c/c1/Google_%22G%22_logo.svg/500px-Google_%22G%22_logo.svg.png" alt="Google" class="w-5 h-5 mr-2">
+            <span class="font-medium">Google</span>
+        </button>
+    </div>
+
+    <div class="hidden md:block h-full">
+        <div class="illustration-bg">
+            <img src="https://img.freepik.com/free-photo/computer-security-with-login-password-padlock_107791-16191.jpg?semt=ais_incoming&w=740&q=80" alt="Illustration" class="max-w-[100%] h-auto">
+        </div>
+    </div>
+</div>
+
+<script>
+    const forgotForm = document.getElementById('forgotForm');
+    const submitBtn = document.getElementById('submitBtn');
+
+    forgotForm.onsubmit = function() {
+        // बटनवर लोडिंग स्पिनर आणि मेसेज दाखवा
+        submitBtn.innerHTML = `
+            <span class="flex items-center justify-center">
+                <svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                Sending Link...
+            </span>
+        `;
+        submitBtn.disabled = true; // डबल क्लिक टाळण्यासाठी बटन बंद करा
+    };
+</script>
+
+</body>
+</html>

@@ -11,6 +11,10 @@ import time # Sarvat var import madhe add kar
 from datetime import datetime
 import requests # हे फाईलच्या सर्वात वर 'import' मध्ये असल्याची खात्री करा
 # API URL नीट काम करतेय का हे चेक करण्यासाठी
+from flask_mail import Mail, Message
+import random
+from itsdangerous import URLSafeTimedSerializer
+
 
 
 ca = certifi.where()
@@ -30,6 +34,14 @@ app.config["MONGO_URI"] = os.getenv(
 )
 
 mongo = PyMongo(app, tlsCAFile=ca)
+# 3. Flask-Mail Configuration (Mailtrap)
+app.config['MAIL_SERVER'] = 'smtp.gmail.com'
+app.config['MAIL_PORT'] = 587
+app.config['MAIL_USE_TLS'] = True
+app.config['MAIL_USE_SSL'] = False
+app.config['MAIL_USERNAME'] = 'vaibhavbawaskar995@gmail.com' # तुझा स्वतःचा Gmail
+app.config['MAIL_PASSWORD'] = 'mdhc fmjg momu xnbd'    # तुमचा 16-अंकी App Password
+mail = Mail(app)
 print("Mongo URI:", app.config["MONGO_URI"])
 print("Database Name:", mongo.db.name)
 
@@ -68,74 +80,108 @@ def index():
     user = mongo.db.users.find_one({"_id": ObjectId(user_id)}) if user_id else None
     user_name = user.get("first_name", "User") if user else "Guest"
     return render_template("index.html")
+# --- LOGIN ROUTE ---
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
         email = request.form.get('email', "").strip().lower()
         password_candidate = request.form.get('password', "")
+        selected_role = request.form.get('role') # फॉर्ममधून युजरने निवडलेला रोल
 
         user = mongo.db.users.find_one({"email": email})
 
-        if user:
-            if check_password_hash(user.get('password', ""), password_candidate):
-                # युजरचा ID सेशनमध्ये सेव्ह करा
-                session["user_id"] = str(user["_id"])
-                flash("Login Successful!", "success")
-                return redirect(url_for("consent"))
-            else:
-                flash("Invalid password. Please try again.", "danger")
+        if user and check_password_hash(user.get('password', ""), password_candidate):
+            db_role = user.get("role", "user")
+
+            # सुरक्षा चेक: निवडलेला रोल आणि DB रोल मॅच होतो का?
+            if db_role != selected_role:
+                flash(f"Unauthorized: You are not registered as a {selected_role}.", "danger")
                 return render_template('login.html')
+
+            # सर्व बरोबर असल्यास सेशन सेट करा
+            session["user_id"] = str(user["_id"])
+            session["role"] = db_role
+
+            flash(f"Welcome {user.get('first_name')}!", "success")
+
+            # योग्य डॅशबोर्डवर रिडायरेक्ट करा
+            if db_role == "admin":
+                return redirect(url_for("admin_videos"))
+            elif db_role == "counselor":
+                return redirect(url_for("counselor_dashboard"))
+            else:
+                return redirect(url_for("consent"))
         else:
-            flash("Login Successful!", "warning")
-            return redirect(url_for('thankyou'))
+            flash("Invalid email or password.", "danger")
 
     return render_template('login.html')
-# --- SUBMIT ROUTE (Registration साठी) ---
 @app.route("/submit", methods=["POST"])
 def submit():
+    # जुने fields
     first_name = request.form.get("first_name", "").strip()
     last_name  = request.form.get("last_name", "").strip()
     email      = request.form.get("email", "").strip().lower()
     phone      = request.form.get("phone", "").strip()
     dob        = request.form.get("dob", "").strip()
     gender     = request.form.get("gender", "").strip()
-    city       = request.form.get("city", "").strip()
     password   = request.form.get("password")
+    role       = request.form.get("role", "user")
 
-    # १. बेसिक व्हॅलिडेशन
+    # नवीन fields (तुमच्या UI डिझाइननुसार)
+    address    = request.form.get("address", "").strip()
+    pincode    = request.form.get("pincode", "").strip()
+    state      = request.form.get("state", "").strip()
+    district   = request.form.get("district", "").strip()
+    age        = request.form.get("age", "").strip()
+    job        = request.form.get("job", "").strip()
+    company    = request.form.get("company", "").strip()
+
+    # Marital Status आणि Family Members (Checkboxes)
+    marital_status = request.form.get("marital_status", "married")
+    family_members = request.form.getlist("family") # ही एक list मिळेल जसे ['father', 'mother']
+
+    # 1. Basic Validation
     if not first_name or not email or not password:
-        flash("Required fields are missing.", "danger")
+        flash("Required fields (Name, Email, Password) are missing.", "danger")
         return redirect(url_for("index"))
 
-    # २. युजर आधीच अस्तित्वात आहे का ते तपासा
+    # 2. User Check
     existing_user = mongo.db.users.find_one({"email": email})
     if existing_user:
         flash("Account already created with this email. Please login.", "warning")
         return redirect(url_for("login"))
 
-    # ३. पासवर्ड हॅश करा
+    # 3. Password Hash
     hashed_password = generate_password_hash(password)
 
-    # ४. डेटाबेसमध्ये युजर सेव्ह करा (आता थेट सेव्ह करूया)
+    # 4. Data Dictionary (सर्व नवीन माहितीसह)
     user_data = {
         "first_name" : first_name,
         "last_name"  : last_name,
         "full_name"  : f"{first_name} {last_name}",
         "email"      : email,
         "phone"      : phone,
+        "address"    : address,
+        "pincode"    : pincode,
+        "state"      : state,
+        "district"   : district,
+        "age"        : age,
         "dob"        : dob,
         "gender"     : gender,
-        "city"       : city,
+        "marital_status": marital_status,
+        "family_members": family_members,
+        "job"        : job,
+        "company"    : company,
+        "role"       : role,
         "password"   : hashed_password,
-        "consented"  : False,  # सुरुवातीला False ठेवा
+        "consented"  : False,
         "created_at" : datetime.utcnow()
     }
 
+    # Database मध्ये insert करणे
     mongo.db.users.insert_one(user_data)
 
     flash("Registration successful! Please login to continue.", "success")
-
-    # ५. रजिस्टर झाल्यावर 'Login' पेजवर पाठवा
     return redirect(url_for("login"))
 # ── Consent screen ────────────────────────────────────────
 @app.route("/consent", methods=["GET"])
@@ -159,6 +205,112 @@ def consent():
 
     # ५. युजरची माहिती 'consent.html' ला पाठवा
     return render_template("consent.html", user=user)
+
+from itsdangerous import URLSafeTimedSerializer
+
+# १. Serializer सेट करा (सुरुवातीला app.secret_key च्या खाली ठेवा)
+s = URLSafeTimedSerializer(app.secret_key)
+
+@app.route('/forgot-password', methods=['GET', 'POST'])
+def forgot_password():
+    if request.method == 'POST':
+        # फॉर्ममधून ईमेल मिळवा
+        email = request.form.get('email', "").strip().lower()
+
+        if not email:
+            flash("Please enter your email address.", "danger")
+            return redirect(url_for('forgot_password'))
+
+        # डेटाबेसमध्ये युजर तपासा
+        user = mongo.db.users.find_one({"email": email})
+
+        if user:
+            # २. सुरक्षित टोकन तयार करा (३० मिनिटांसाठी)
+            token = s.dumps(email, salt='password-reset-salt')
+
+            # ३. पूर्ण रिसेट लिंक तयार करा
+            reset_url = url_for('reset_password_with_token', token=token, _external=True)
+
+            try:
+                # ४. ईमेल कॉन्फिगरेशन
+                msg = Message(
+                    subject="MindSpace - Password Reset Link",
+                    sender=app.config['MAIL_USERNAME'],
+                    recipients=[email]
+                )
+                msg.body = f"""Hi {user.get('first_name', 'User')},
+
+To reset your MindSpace password, please click on the link below:
+{reset_url}
+
+This link will expire in 30 minutes. If you did not request this, please ignore this email.
+
+Regards,
+MindSpace Team"""
+
+                mail.send(msg)
+
+                # यशाचा मेसेज (हा तुझ्या HTML मधील हिरव्या बॉक्समध्ये दिसेल)
+                flash("Success! A password reset link has been sent to your email.", "success")
+                return redirect(url_for('forgot_password'))
+
+            except Exception as e:
+                print(f"MAIL ERROR: {str(e)}")
+                flash("System error while sending email. Please try again later.", "danger")
+                return redirect(url_for('forgot_password'))
+        else:
+            # सुरक्षेसाठी: ईमेल सापडला नाही तरी मेसेज नीट द्या
+            flash("No account found with this email address.", "danger")
+            return redirect(url_for('forgot_password'))
+
+    return render_template('forgot.html')
+
+@app.route('/reset-password/<token>', methods=['GET', 'POST'])
+def reset_password_with_token(token):
+    try:
+        # टोकन तपासा (३० मिनिटांची वैधता)
+        email = s.loads(token, salt='password-reset-salt', max_age=1800)
+    except Exception as e:
+        flash("The reset link is invalid or has expired. Please request a new one.", "danger")
+        return redirect(url_for('forgot_password'))
+
+    if request.method == 'POST':
+        new_password = request.form.get('password')
+        confirm_password = request.form.get('confirm_password')
+
+        # १. पासवर्ड मॅच होतात का ते तपासणे
+        if not new_password or new_password != confirm_password:
+            flash("Passwords do not match! Please try again.", "danger")
+            return render_template('reset_password.html', token=token)
+
+        try:
+            # २. पासवर्ड हॅश करणे
+            hashed_pw = generate_password_hash(new_password)
+
+            # ३. डेटाबेस अपडेट करणे
+            result = mongo.db.users.update_one(
+                {"email": email},
+                {"$set": {"password": hashed_pw}}
+            )
+
+            if result.modified_count > 0:
+                # ✅ रिसेट झाल्यावर लॉगिन पेजवर मेसेज पाठवणे
+                flash("Success! Your password has been reset successfully. Please login.", "success")
+                session.clear()
+                return redirect(url_for('login')) # इथे रिडायरेक्टच असायला हवे
+            else:
+                flash("No changes made. Please use a different password.", "warning")
+                return render_template('reset_password.html', token=token)
+
+        except Exception as e:
+            print(f"Update Error: {e}")
+            flash("An error occurred. Please try again.", "danger")
+            return render_template('reset_password.html', token=token)
+
+    return render_template('reset_password.html', token=token)
+@app.route('/verify-code')
+def verify_code():
+    return render_template('verify.html')
 
 @app.route("/agree", methods=["GET", "POST"])
 def agree():
@@ -450,30 +602,46 @@ def stream_video(file_id):
     except Exception:
         return "Video not found", 404
 
-
-# ── Admin: all videos ─────────────────────────────────────
+# ── Admin: All Videos (Full Corrected) ──────────────────────
 @app.route("/admin/videos")
 def admin_videos():
-    fs       = gridfs.GridFS(mongo.db)
-    files    = list(mongo.db["fs.files"].find().sort("uploadDate", -1))
+    # १. सुरक्षा तपासणी (Security Check)
+    # जर युजर लॉगिन नसेल किंवा त्याचा रोल 'admin' नसेल, तर त्याला प्रवेश देऊ नका.
+    if "user_id" not in session or session.get("role") != "admin":
+        flash("Admin access required!", "danger")
+        return redirect(url_for("login"))
 
-    # Attach user info to each file
-    for f in files:
-        uid = f.get("metadata", {}).get("user_id") or f.get("user_id")
-        if uid:
-            try:
-                user = mongo.db.users.find_one({"_id": ObjectId(uid)})
-                f["user_info"] = user
-            except Exception:
-                f["user_info"] = None
-        else:
-            # try to find user by video_file_id field
-            user = mongo.db.users.find_one({"video_file_id": str(f["_id"])})
+    try:
+        fs = gridfs.GridFS(mongo.db)
+        # २. GridFS मधील सर्व व्हिडिओ फाईल्स मिळवा (नवीन फाईल्स आधी दिसतील)
+        files = list(mongo.db["fs.files"].find().sort("uploadDate", -1))
+
+        # ३. प्रत्येक फाईलसोबत युजरची माहिती जोडा
+        for f in files:
+            # युजर आयडी शोधण्याचे ३ मार्ग: metadata, थेट फील्ड, किंवा video_file_id दुवा
+            uid = f.get("metadata", {}).get("user_id") or f.get("user_id")
+
+            user = None
+            if uid:
+                try:
+                    # ObjectId मध्ये रूपांतर करून युजर शोधा
+                    user = mongo.db.users.find_one({"_id": ObjectId(uid)})
+                except Exception:
+                    user = None
+
+            # जर युजर आयडी फाईलमध्ये नसेल, तर युजर रेकॉर्डमध्ये शोधण्याचा प्रयत्न करा
+            if not user:
+                user = mongo.db.users.find_one({"video_file_id": str(f["_id"])})
+
+            # फाईल ऑब्जेक्टमध्ये user_info टाका जेणेकरून HTML मध्ये वापरता येईल
             f["user_info"] = user
 
-    return render_template("admin_videos.html", files=files)
+        return render_template("admin_videos.html", files=files)
 
-
+    except Exception as e:
+        print(f"ADMIN VIDEO ERROR: {str(e)}")
+        flash("Error fetching videos.", "danger")
+        return redirect(url_for("index"))
 # ── Admin: delete a video ─────────────────────────────────
 @app.route("/admin/videos/delete/<file_id>", methods=["POST"])
 def delete_video(file_id):
@@ -490,9 +658,13 @@ def delete_video(file_id):
     return redirect(url_for("admin_videos"))
 
 
-# ── Admin: audio recordings ────────────────────────────────
+# ── Admin: recordings ────────────────────────────────
 @app.route("/admin/recordings")
 def admin_recordings():
+    if session.get("role") != "admin":
+        flash("Admin access required!", "danger")
+        return redirect(url_for("login"))
+
     letters_files  = list(mongo.db["audio_letters.files"].find().sort("uploadDate", -1))
     scenario_files = list(mongo.db["audio_scenario.files"].find().sort("uploadDate", -1))
 
@@ -506,91 +678,85 @@ def admin_recordings():
 
     attach_user(letters_files)
     attach_user(scenario_files)
+
     return render_template("admin_recordings.html",
                            letters_files=letters_files,
                            scenario_files=scenario_files)
 
-
+# --- महत्त्वाचे: हे फंक्शन फक्त एकदाच ठेवा ---
 @app.route("/admin/recordings/delete-letters/<file_id>", methods=["POST"])
 def delete_audio_letters(file_id):
+    if session.get("role") != "admin":
+        flash("Unauthorized!", "danger")
+        return redirect(url_for("login"))
     try:
         fs = gridfs.GridFS(mongo.db, collection="audio_letters")
         fs.delete(ObjectId(file_id))
-        flash("Audio deleted.", "info")
+        flash("Audio letter deleted.", "info")
     except Exception as e:
         flash(f"Error: {e}", "danger")
     return redirect(url_for("admin_recordings"))
-
 
 @app.route("/admin/recordings/delete-scenario/<file_id>", methods=["POST"])
 def delete_audio_scenario(file_id):
+    if session.get("role") != "admin":
+        flash("Unauthorized!", "danger")
+        return redirect(url_for("login"))
     try:
         fs = gridfs.GridFS(mongo.db, collection="audio_scenario")
         fs.delete(ObjectId(file_id))
-        flash("Audio deleted.", "info")
+        flash("Scenario audio deleted.", "info")
     except Exception as e:
         flash(f"Error: {e}", "danger")
     return redirect(url_for("admin_recordings"))
-
 
 # ── Admin: delete FULL record (user + all media) ──────────────
 @app.route("/admin/delete-record/<user_id>", methods=["POST"])
 def delete_full_record(user_id):
+    if session.get("role") != "admin":
+        flash("Unauthorized!", "danger")
+        return redirect(url_for("login"))
+
     user = mongo.db.users.find_one({"_id": ObjectId(user_id)})
     if not user:
         flash("User not found.", "danger")
-        return redirect(request.referrer or url_for("users"))
+        return redirect(url_for("users"))
 
-    # Delete video
-    if user.get("video_file_id"):
-        try:
+    try:
+        # Delete Video
+        if user.get("video_file_id"):
             gridfs.GridFS(mongo.db).delete(ObjectId(user["video_file_id"]))
-        except Exception:
-            pass
 
-    # Delete audio letters
-    fs_l = gridfs.GridFS(mongo.db, collection="audio_letters")
-    for lid in user.get("audio_letters_ids", []):
-        try:
-            fs_l.delete(ObjectId(lid))
-        except Exception:
-            pass
+        # Delete Audio Letters
+        fs_l = gridfs.GridFS(mongo.db, collection="audio_letters")
+        if user.get("audio_letters_id"):
+            fs_l.delete(ObjectId(user["audio_letters_id"]))
 
-    # Delete audio scenario
-    if user.get("audio_scenario_id"):
-        try:
-            gridfs.GridFS(mongo.db, collection="audio_scenario").delete(
-                ObjectId(user["audio_scenario_id"])
-            )
-        except Exception:
-            pass
+        # Delete Audio Scenario
+        if user.get("audio_scenario_id"):
+            gridfs.GridFS(mongo.db, collection="audio_scenario").delete(ObjectId(user["audio_scenario_id"]))
 
-    mongo.db.users.delete_one({"_id": ObjectId(user_id)})
-    flash(f"Full record for {user.get('full_name', user_id)} deleted.", "info")
-    return redirect(request.referrer or url_for("users"))
+        # Delete User from DB
+        mongo.db.users.delete_one({"_id": ObjectId(user_id)})
+        flash(f"Full record for {user.get('full_name')} deleted.", "success")
+    except Exception as e:
+        flash(f"Error: {str(e)}", "danger")
 
+    return redirect(url_for("users"))
 
 # ── Admin: view all users ─────────────────────────────────
 @app.route("/users")
 def users():
+    if session.get("role") != "admin":
+        flash("Unauthorized!", "danger")
+        return redirect(url_for("login"))
     all_users = list(mongo.db.users.find().sort("created_at", -1))
     return render_template("users.html", users=all_users)
 
-
-@app.route("/delete/<user_id>", methods=["POST"])
-def delete_user(user_id):
-    mongo.db.users.delete_one({"_id": ObjectId(user_id)})
-    flash("User deleted.", "info")
-    return redirect(url_for("users"))
-
-# Gemini कॉन्फिगरेशन
-genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
-# हे बदलून पहा
-model = genai.GenerativeModel('gemini-pro')
+# ── MindSpace AI (Groq/Gemini) ──────────────────────────────
 @app.route("/ask-ai", methods=["POST"])
 def ask_ai():
     try:
-        # 1. Get user input and API Key
         user_data = request.get_json(force=True)
         user_message = user_data.get("message")
         api_key = os.getenv("GROQ_API_KEY")
@@ -598,48 +764,94 @@ def ask_ai():
         if not user_message:
             return jsonify({"reply": "Please type something..."}), 400
 
-        # 2. Setup Groq API details
         url = "https://api.groq.com/openai/v1/chat/completions"
         headers = {
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json"
         }
 
-        # 3. Create the payload with Multilingual instructions
         payload = {
             "model": "llama-3.3-70b-versatile",
             "messages": [
                 {
                     "role": "system",
-                    "content": (
-                        "You are 'MindSpace AI', the official assistant for the MindSpace project. "
-                        "Your job is to provide info about project login, registration, and mental health features. "
-                        "CRITICAL: Always reply in the SAME LANGUAGE used by the user. "
-                        "If the user speaks Marathi, reply in Marathi. If Hindi, reply in Hindi. If English, reply in English. "
-                        "Be helpful, empathetic, and professional."
-                    )
+                    "content": "You are 'MindSpace AI'. Reply in the user's language (Marathi/Hindi/English)."
                 },
                 {"role": "user", "content": user_message}
             ],
-            "temperature": 0.7 # Makes the AI more natural
+            "temperature": 0.7
         }
 
-        # 4. Make the Request
         response = requests.post(url, headers=headers, json=payload, timeout=15)
-        response_data = response.json()
-
-        # 5. Handle Response
         if response.status_code == 200:
-            ai_reply = response_data['choices'][0]['message']['content']
+            ai_reply = response.json()['choices'][0]['message']['content']
             return jsonify({"reply": ai_reply})
-        else:
-            print(f" GROQ API ERROR: {response_data}")
-            return jsonify({"reply": "I am currently busy. Please try again later."}), 500
+        return jsonify({"reply": "AI is busy, try later."}), 500
+    except Exception:
+        return jsonify({"reply": "Technical error."}), 500
+
+# ─── 1. SETUP ROUTE (ही लिंक एकदा रन कर) ──────────────────────
+@app.route("/setup-demo-url")
+def setup_demo_url():
+    # तुझी दिलेली Cloudinary लिंक
+    demo_url = "https://res.cloudinary.com/dnkggly6e/video/upload/v1774413029/06Sep_Dipawali_Mam_nyzp3j.wav"
+
+    # MongoDB मध्ये सेव्ह करा
+    mongo.db.settings.update_one(
+        {"type": "demo_config"},
+        {"$set": {"letters_demo_url": demo_url}},
+        upsert=True
+    )
+    return "✅ Demo URL successfully saved to MongoDB!"
+
+# ─── 2. GET DEMO API (फ्रंटएंडसाठी) ────────────────────────────
+@app.route("/get-demo-audio")
+def get_demo_audio():
+    config = mongo.db.settings.find_one({"type": "demo_config"})
+    if config and "letters_demo_url" in config:
+        return jsonify({"audio_url": config["letters_demo_url"]})
+
+    # Backup: जर DB मध्ये नसेल तर
+    return jsonify({"audio_url": "/static/audio/demo_letters.mp3"})
+
+# --- 🛡️ SECRET STAFF REGISTRATION ROUTE ---
+# ही लिंक कोणालाही दिसणार नाही, फक्त डायरेक्ट URL टाईप करून ओपन करता येईल.
+@app.route('/staff-onboard-portal-secure-99', methods=['GET'])
+def staff_register_page():
+    return render_template('staff_register.html')
+
+# --- STAFF DATA API ---
+@app.route('/api/register-staff', methods=['POST'])
+def api_register_staff():
+    try:
+        data = request.json
+        email = data.get('email', "").strip().lower()
+
+        # १. ईमेल आधीच आहे का ते तपासा
+        if mongo.db.users.find_one({"email": email}):
+            return jsonify({"ok": False, "error": "Email already registered!"}), 400
+
+        # २. पासवर्ड हॅश करा
+        hashed_pw = generate_password_hash(data.get('password'))
+
+        # ३. स्टाफ डेटा तयार करा
+        staff_data = {
+            "first_name": data.get('name'),
+            "full_name": data.get('name'),
+            "email": email,
+            "password": hashed_pw,
+            "role": data.get('role'), # 'admin' किंवा 'counselor'
+            "created_at": datetime.utcnow(),
+            "consented": True # स्टाफला कन्सेंटची गरज नाही म्हणून True
+        }
+
+        mongo.db.users.insert_one(staff_data)
+        return jsonify({"ok": True, "message": "Staff account created successfully!"})
 
     except Exception as e:
-        print(f" SERVER ERROR: {str(e)}")
-        return jsonify({"reply": "A technical error occurred on the server."}), 500
+        print(f"Staff Reg Error: {str(e)}")
+        return jsonify({"ok": False, "error": "Internal Server Error"}), 500
+
+
 if __name__ == "__main__":
     app.run(debug=True)
-
-

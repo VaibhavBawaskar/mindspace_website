@@ -3,397 +3,281 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Audio — Letter Reading</title>
+  <title>MindSpace — Read Letters Pro</title>
+
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;700;800&family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
     :root {
-      --bg: #f8fafc;
-      --surface: #ffffff;
-      --border: #e2e8f0;
-      --accent: #6366f1;
-      --accent-glow: rgba(99,102,241,0.15);
-      --text: #1e293b;
-      --muted: #64748b;
-      --green: #10b981;
-      --danger: #ef4444;
+      --g-blue: #4285F4; --g-red: #EA4335; --g-yellow: #FBBC05; --g-green: #34A853;
     }
 
-   .visualizer-container {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  height: 80px;
-  position: relative; /* रेघ ठेवण्यासाठी आवश्यक */
-}
-
-/* मध्यभागी असलेली पांढरी/निळी रेघ */
-.visualizer-container::after {
-  content: '';
-  position: absolute;
-  left: 10%;
-  right: 10%;
-  height: 1px;
-  background: rgba(99, 102, 241, 0.4); /* फिकट निळा रंग */
-  box-shadow: 0 0 5px rgba(99, 102, 241, 0.8);
-  z-index: 1;
-  pointer-events: none;
-}
-
-.bar {
-  width: 4px;
-  height: 4px;
-  background: linear-gradient(to bottom, #6366f1, #a855f7);
-  border-radius: 10px;
-  transition: height 0.05s ease;
-  position: relative;
-  z-index: 2; /* रेघेच्या वर दिसण्यासाठी */
-}
     body {
-      background: var(--bg);
-      color: var(--text);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background: radial-gradient(circle at top right, #e2e8f0, #f1f5f9);
       min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      font-family: 'Segoe UI', Roboto, sans-serif;
-      padding: 40px 0;
+      display: flex; align-items: center; justify-content: center;
+      margin: 0; padding: 20px;
     }
 
-    body::before {
-      content: '';
-      position: fixed; inset: 0;
-      background-image: linear-gradient(rgba(99,102,241,.03) 1px, transparent 1px), linear-gradient(90deg, rgba(99,102,241,.03) 1px, transparent 1px);
-      background-size: 40px 40px;
-      pointer-events: none;
+    .main-container {
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(10px);
+      width: 100%; max-width: 850px;
+      padding: 3rem; border-radius: 2rem;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.05);
+      text-align: center; border: 1px solid white;
     }
 
-    .wrap {
-      width: 100%; max-width: 480px;
-      display: flex; flex-direction: column; align-items: center;
-      gap: 2rem; padding: 2rem 1.25rem;
-      position: relative; z-index: 1;
-    }
-
-    .header { text-align: center; }
-    .header h2 { font-size: 1.25rem; font-weight: 700; color: #0f172a; }
-    .header p  { font-size: .875rem; color: var(--muted); margin-top: .35rem; }
-
-    .rec-badge {
-      display: flex; align-items: center; gap: .4rem;
-      font-size: .75rem; font-weight: 700;
-      text-transform: uppercase;
-      padding: .4rem 1rem; border-radius: 999px;
-      border: 1px solid var(--border);
-      background: #fff; color: var(--muted);
-    }
-    .rec-badge.live { color: #dc2626; border-color: #fecaca; background: #fef2f2; }
-    .rec-dot { width: 8px; height: 8px; border-radius: 50%; background: #dc2626; opacity: 0; }
-    .rec-badge.live .rec-dot { opacity: 1; animation: blink 1s infinite; }
-    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
-
+    /* --- Gemini Live Animation --- */
     .stage {
-      width: 100%; height: 220px;
-      position: relative;
-      display: flex; align-items: center; justify-content: center;
+      height: 320px; display: flex; align-items: center; justify-content: center;
+      position: relative; margin: 1rem 0;
     }
 
-    .ghost-strip {
-      position: absolute; inset: 0;
-      display: flex; align-items: center; justify-content: center;
-      gap: 1.5rem; opacity: .06;
-      font-family: 'Noto Sans Devanagari', serif;
-      font-size: 1.5rem; color: var(--accent);
-      pointer-events: none; white-space: nowrap;
+    .gemini-wave {
+      position: absolute; width: 180px; height: 180px;
+      border-radius: 50%; border: 6px solid transparent;
+      opacity: 0; pointer-events: none;
+      filter: blur(6px);
+    }
+
+    /* Recording State Waves */
+    .recording .gemini-wave:nth-child(1) { border-color: var(--g-blue); animation: gemini-ripple 2s infinite 0s; }
+    .recording .gemini-wave:nth-child(2) { border-color: var(--g-red); animation: gemini-ripple 2s infinite 0.5s; }
+    .recording .gemini-wave:nth-child(3) { border-color: var(--g-yellow); animation: gemini-ripple 2s infinite 1s; }
+    .recording .gemini-wave:nth-child(4) { border-color: var(--g-green); animation: gemini-ripple 2s infinite 1.5s; }
+
+    @keyframes gemini-ripple {
+      0% { transform: scale(0.9); opacity: 0.7; }
+      50% { opacity: 0.3; }
+      100% { transform: scale(2.3); opacity: 0; }
     }
 
     .letter-card {
-      position: absolute;
-      display: flex; align-items: center; justify-content: center;
-      width: 160px; height: 160px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 1.5rem;
+      width: 165px; height: 165px; background: white;
+      border-radius: 50%; display: flex; align-items: center; justify-content: center;
       font-family: 'Noto Sans Devanagari', serif;
-      font-size: 5.5rem; font-weight: 700;
-      color: var(--text);
-      box-shadow: 0 10px 25px -5px rgba(0,0,0,0.1);
-      transition: all .4s cubic-bezier(.4,0,.2,1);
-      z-index: 2;
-    }
-    .letter-card.active { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-glow); }
-
-    .letter-card.enter-from-right { transform: translateX(120%) scale(.85); opacity: 0; }
-    .letter-card.center { transform: translateX(0) scale(1); opacity: 1; }
-    .letter-card.exit-to-left { transform: translateX(-120%) scale(.85); opacity: 0; }
-
-    .ring-wrap {
-      position: absolute; width: 190px; height: 190px;
-      top: 50%; left: 50%; transform: translate(-50%, -50%);
-    }
-    .ring-wrap svg { transform: rotate(-90deg); }
-    #ringTrack { stroke: #e2e8f0; }
-    #ringFill  { stroke: var(--accent); stroke-dasharray: 502; stroke-dashoffset: 502; transition: stroke-dashoffset 0.1s linear; }
-
-    .dots { display: flex; gap: .4rem; flex-wrap: wrap; justify-content: center; }
-    .dot { width: 10px; height: 10px; border-radius: 50%; background: #cbd5e1; transition: 0.3s; }
-    .dot.done { background: var(--green); }
-    .dot.active { background: var(--accent); transform: scale(1.3); }
-
-    .counter { font-size: .85rem; font-weight: 600; color: var(--muted); }
-
-    .btn-start, .btn-stop, .btn-upload {
-      font-weight: 700; font-size: 1rem;
-      padding: .8rem 3.5rem; border-radius: .75rem; cursor: pointer;
-      border: none; transition: 0.2s;
-    }
-    .btn-start { background: var(--accent); color: #fff; box-shadow: 0 4px 12px rgba(99,102,241, 0.3); }
-    .btn-stop { background: var(--danger); color: #fff; display: none; }
-    .btn-upload { background: #059669; color: #fff; width: 100%; margin-top: 10px; }
-
-    .instruction {
-      text-align: center; font-size: .85rem; color: var(--muted);
-      border: 1px solid var(--border); border-radius: .75rem;
-      padding: .8rem; background: #fff; width: 100%;
+      font-size: 5.5rem; font-weight: 800; color: #1e293b;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+      z-index: 10; border: 4px solid #fff;
+      transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
     }
 
-    #doneSection {
-      display: none; width: 100%; flex-direction: column; align-items: center;
-      gap: 1rem; padding: 1.5rem; background: #f1f5f9; border-radius: 1rem; border: 1px dashed #cbd5e1;
+    .recording .letter-card {
+      animation: pulse-card 1.2s infinite ease-in-out;
+      border-color: #f8fafc;
     }
-    .done-banner { background: #dcfce7; border: 1px solid #86efac; border-radius: .75rem; padding: .75rem; text-align: center; color: #166534; font-weight: 700; width: 100%; }
+
+    @keyframes pulse-card {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); box-shadow: 0 0 40px rgba(66, 133, 244, 0.15); }
+    }
+
+    /* --- Pagination Dots --- */
+    .dots { display: flex; gap: 6px; justify-content: center; margin: 2rem 0; flex-wrap: wrap; }
+    .dot { width: 8px; height: 8px; background: #cbd5e1; border-radius: 50%; transition: 0.4s; }
+    .dot.active { background: var(--g-blue); transform: scale(1.5); box-shadow: 0 0 10px rgba(66, 133, 244, 0.5); }
+    .dot.done { background: var(--g-green); }
+
+    /* --- Buttons --- */
+    .btn { padding: 14px 32px; border-radius: 12px; font-weight: 700; transition: 0.3s; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+    .btn-dark { background: #0f172a; color: white; }
+    .btn-dark:hover { background: #1e293b; transform: translateY(-2px); }
+    .btn-stop { background: #be123c; color: white; border: none; box-shadow: 0 10px 20px rgba(190, 18, 60, 0.2); }
+    .btn-outline { border: 2px solid #e2e8f0; color: #475569; }
+    .btn-outline:hover { background: #f8fafc; border-color: #cbd5e1; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none !important; }
+
+    #statusText { transition: color 0.3s; }
+    .status-recording { color: var(--g-red) !important; font-weight: 800; }
   </style>
-  {% include 'chat_bot.html' %}
 </head>
 <body>
 
-<div class="wrap">
-  <div class="header">
-    <h2>🎙️ Read Each Letter</h2>
-    <p>Speak each letter clearly as it appears.</p>
+<div class="main-container">
+  <div class="mb-8">
+    <h1 class="text-3xl font-extrabold text-slate-900 tracking-tight">🎙️ Voice Assessment</h1>
+    <p class="text-slate-500 font-medium mt-1">Speak each letter clearly as they appear in the circle.</p>
   </div>
 
-  <div class="rec-badge" id="recBadge">
-    <span class="rec-dot"></span> Recording
+  <div class="mb-4">
+    <button id="playDemoBtn" class="text-sm font-bold text-indigo-600 flex items-center justify-center gap-2 mx-auto px-4 py-2 rounded-full hover:bg-indigo-50 transition">
+      <span>🔊 Listen to Demo</span>
+    </button>
+    <audio id="demoAudio" preload="none"></audio>
   </div>
 
-  <div class="stage">
-    <div class="ghost-strip">अ इ उ ए ओ अं अः ट श ष स च य र ल थ व ड ञ द ण न म ह ख</div>
-    <div class="ring-wrap">
-      <svg width="184" height="184" viewBox="0 0 184 184">
-        <circle id="ringTrack" cx="92" cy="92" r="80" stroke-width="3" fill="none"/>
-        <circle id="ringFill"  cx="92" cy="92" r="80" stroke-width="3" fill="none" stroke-linecap="round"/>
-      </svg>
-    </div>
-    <div class="letter-card enter-from-right" id="letterCard">—</div>
+  <div class="stage" id="stage">
+    <div class="gemini-wave"></div>
+    <div class="gemini-wave"></div>
+    <div class="gemini-wave"></div>
+    <div class="gemini-wave"></div>
+    <div class="letter-card" id="letterDisplay">अ</div>
   </div>
 
-  <div class="dots" id="dots"></div>
-  <div class="counter" id="counter">0 / 25</div>
+  <div class="dots" id="dotsBox"></div>
+  <div id="statusText" class="text-sm font-bold text-slate-400 mb-8 uppercase tracking-widest">Ready to initialize mic...</div>
 
-  <div class="instruction" id="instruction">
-    Please allow microphone access to start.
-  </div>
-  <div class="mic-section">
-    <div class="visualizer-container" id="visualizer">
-      <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
-      <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
-      <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
-      <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
-    </div>
-  </div>
-
-  <button class="btn-start" id="startBtn" disabled>▶ Start Recording</button>
-  <button class="btn-stop" id="stopBtn">🛑 Stop Recording</button>
-
-  <div id="doneSection">
-    <div class="done-banner">✅ All letters recorded!</div>
-    <button class="btn-upload" id="uploadBtn">Upload &amp; Continue →</button>
-    <div class="upload-status" id="uploadStatus"></div>
+  <div class="flex justify-between items-center border-t pt-8">
+    <button onclick="history.back()" class="btn btn-outline">
+      <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+      Back
+    </button>
+    <button id="mainBtn" class="btn btn-dark">
+      <span id="btnText">Start Recording</span>
+    </button>
   </div>
 </div>
 
 <script>
   const LETTERS = ["अ","इ","उ","ए","ओ","अं","अः","ट","श","ष","स","च","य","र","ल","थ","व","ड","ञ","द","ण","न","म","ह","ख"];
-const SEC_PER_LETTER = 4;
-const RING_CIRCUM = 2 * Math.PI * 80;
+  let currentIdx = 0, mediaRec, chunks = [], stream, interval;
+  let isRecording = false;
+  let shouldUpload = false;
 
-let stream, mediaRec, chunks = [], audioBlob, currentIdx = -1, ringTimer;
-// नवीन व्हिज्युअलायझर व्हेरिएबल्स
-let audioCtx, analyser, dataArray, animationId;
+  const letterDisplay = document.getElementById('letterDisplay');
+  const mainBtn = document.getElementById('mainBtn');
+  const btnText = document.getElementById('btnText');
+  const dotsBox = document.getElementById('dotsBox');
+  const statusText = document.getElementById('statusText');
+  const stage = document.getElementById('stage');
+  const demoAudio = document.getElementById('demoAudio');
+  const playDemoBtn = document.getElementById('playDemoBtn');
 
-const card = document.getElementById("letterCard"),
-      recBadge = document.getElementById("recBadge"),
-      ringFill = document.getElementById("ringFill"),
-      dotsWrap = document.getElementById("dots"),
-      counter = document.getElementById("counter"),
-      instruction = document.getElementById("instruction"),
-      startBtn = document.getElementById("startBtn"),
-      stopBtn = document.getElementById("stopBtn"),
-      doneSection = document.getElementById("doneSection"),
-      uploadBtn = document.getElementById("uploadBtn"),
-      uploadStatus = document.getElementById("uploadStatus"),
-      bars = document.querySelectorAll(".bar");
-
-// Build dots
-LETTERS.forEach((_, i) => {
-  const d = document.createElement("div");
-  d.className = "dot";
-  d.id = `dot-${i}`;
-  dotsWrap.appendChild(d);
-});
-
-async function getMic() {
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    startBtn.disabled = false;
-    instruction.innerHTML = "Speak now. <strong>4s</strong> per character.";
-  } catch {
-    instruction.textContent = "⚠️ Microphone access denied.";
-  }
-}
-
-// --- 🎤 माईक इफेक्ट (Visualizer) चे फंक्शन ---
-// --- 🎤 FM Radio Wave Effect (Symmetric) ---
-function startVisualizer() {
-  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-
-  const source = audioCtx.createMediaStreamSource(stream);
-  analyser = audioCtx.createAnalyser();
-
-  // FM लहरींसाठी fftSize ६४ किंवा १२८ सर्वोत्तम असतो
-  analyser.fftSize = 64;
-  source.connect(analyser);
-
-  dataArray = new Uint8Array(analyser.frequencyBinCount);
-
-  function draw() {
-    animationId = requestAnimationFrame(draw);
-    analyser.getByteFrequencyData(dataArray);
-
-    bars.forEach((bar, i) => {
-      // आवाजाची तीव्रता मॅप करणे (० ते ८०px च्या दरम्यान)
-      let val = (dataArray[i] / 255) * 80;
-
-      // FM रेडिओ लहरींसारखा इफेक्ट: दोन्ही बाजूला वाढणे
-      // CSS मध्ये 'align-items: center' असल्यामुळे हे शक्य होते
-      let finalHeight = Math.max(4, val * 1.5);
-
-      bar.style.height = finalHeight + "px";
-
-      // निऑन ग्लो इफेक्ट (आवाजाप्रमाणे चमक वाढवणे)
-      bar.style.opacity = Math.max(0.4, val / 40);
-      bar.style.boxShadow = `0 0 ${val/4}px rgba(99, 102, 241, 0.8)`;
-    });
-  }
-  draw();
-}
-
-function showLetter(index) {
-  if (index >= LETTERS.length) {
-    finishSession();
-    return;
-  }
-  currentIdx = index;
-  counter.textContent = `${index + 1} / ${LETTERS.length}`;
-
-  document.querySelectorAll('.dot').forEach((d, i) => {
-    d.className = "dot" + (i < index ? " done" : i === index ? " active" : "");
+  // Initialize dots
+  LETTERS.forEach((_, i) => {
+    const d = document.createElement('div');
+    d.className = 'dot';
+    d.id = `dot-${i}`;
+    dotsBox.appendChild(d);
   });
 
-  card.className = "letter-card exit-to-left";
-  setTimeout(() => {
-    card.style.transition = "none";
-    card.textContent = LETTERS[index];
-    card.className = "letter-card enter-from-right";
-    void card.offsetHeight;
-    card.style.transition = "";
-    card.className = "letter-card center active";
-  }, 400);
-
-  let start = Date.now();
-  clearInterval(ringTimer);
-  ringTimer = setInterval(() => {
-    let elapsed = Date.now() - start;
-    let progress = Math.min(1, elapsed / (SEC_PER_LETTER * 1000));
-    ringFill.style.strokeDashoffset = RING_CIRCUM * (1 - progress);
-    if (progress >= 1) {
-      clearInterval(ringTimer);
-      showLetter(index + 1);
-    }
-  }, 50);
-}
-
-async function startSession() {
-  startBtn.style.display = "none";
-  stopBtn.style.display = "block";
-  chunks = [];
-
-  // माईक व्हिज्युअलायझर सुरू करा
-  startVisualizer();
-
-  mediaRec = new MediaRecorder(stream);
-  mediaRec.ondataavailable = e => chunks.push(e.data);
-  mediaRec.onstop = () => {
-    audioBlob = new Blob(chunks, { type: 'audio/webm' });
-    doneSection.style.display = "flex";
-  };
-  mediaRec.start();
-  recBadge.classList.add("live");
-  instruction.textContent = "Recording... Speak clearly.";
-  showLetter(0);
-}
-
-function finishSession() {
-  clearInterval(ringTimer);
-  // व्हिज्युअलायझर थांबवा
-  cancelAnimationFrame(animationId);
-  bars.forEach(bar => bar.style.height = "4px"); // बार्स रिसेट करा
-
-  if (mediaRec && mediaRec.state !== "inactive") mediaRec.stop();
-  stopBtn.style.display = "none";
-  recBadge.classList.remove("live");
-  card.textContent = "✓";
-  card.style.color = "#10b981";
-  instruction.textContent = "Recording Complete!";
-}
-
-startBtn.addEventListener("click", startSession);
-stopBtn.addEventListener("click", finishSession);
-getMic();
-
-  async function uploadAudio() {
-    uploadBtn.disabled = true;
-    uploadStatus.textContent = "⏳ Uploading...";
-    const form = new FormData();
-    form.append("audio", audioBlob, "letters.webm");
-
+  // --- DEMO LOGIC ---
+  playDemoBtn.onclick = async () => {
     try {
-      // Note: This endpoint must exist on your server
-      const res = await fetch("/upload-audio-letters", { method: "POST", body: form });
-      if (res.ok) {
-        uploadStatus.textContent = "✅ Uploaded Successfully!";
-        setTimeout(() => {
-          window.location.href = "/audio-scenario"; // इथे तुमच्या पुढच्या पेजचे नाव टाका
-        }, 1500);
-      } else {
-        throw new Error();
-      }
+        if (!demoAudio.src.includes('cloudinary')) {
+            statusText.textContent = "Connecting to cloud...";
+            const res = await fetch('/get-demo-audio');
+            const data = await res.json();
+            if (data.audio_url) { demoAudio.src = data.audio_url; demoAudio.load(); }
+        }
+        if (demoAudio.paused) {
+            statusText.textContent = "🔊 Playing Demo Guide...";
+            playDemoBtn.innerHTML = "<span>⏸️ Stop Demo</span>";
+            await demoAudio.play();
+        } else { stopAudio(); }
+    } catch (e) { statusText.textContent = "❌ Demo unavailable"; }
+  };
+
+  function stopAudio() { demoAudio.pause(); demoAudio.currentTime = 0; resetDemoUI(); }
+  demoAudio.onended = () => resetDemoUI();
+  function resetDemoUI() { playDemoBtn.innerHTML = "<span>🔊 Listen to Demo</span>"; statusText.textContent = "Ready to start?"; }
+
+  // --- RECORDING LOGIC ---
+  async function init() {
+    try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        statusText.textContent = "Mic Ready. Tap Start.";
     } catch {
-      uploadStatus.textContent = "❌ Upload failed. Check connection.";
-      uploadBtn.disabled = false;
+        statusText.textContent = "⚠️ Mic Permission Required!";
+        mainBtn.disabled = true;
     }
   }
 
-  startBtn.addEventListener("click", startSession);
-  stopBtn.addEventListener("click", finishSession);
-  uploadBtn.addEventListener("click", uploadAudio);
-  getMic();
-</script>
+  mainBtn.onclick = () => {
+    if (!isRecording) start();
+    else stopRecording(false); // Manually stopped = No Save
+  };
 
+  async function start() {
+    if (!demoAudio.paused) stopAudio();
+    isRecording = true;
+    shouldUpload = false;
+    chunks = [];
+    currentIdx = 0;
+
+    mediaRec = new MediaRecorder(stream);
+    mediaRec.ondataavailable = e => chunks.push(e.data);
+    mediaRec.onstop = () => {
+        if (shouldUpload) upload();
+        else {
+            statusText.textContent = "Recording cancelled.";
+            statusText.classList.remove('status-recording');
+        }
+    };
+
+    mediaRec.start();
+    stage.classList.add('recording');
+    mainBtn.classList.replace('btn-dark', 'btn-stop');
+    btnText.textContent = "Stop Recording";
+    statusText.textContent = "Live Recording...";
+    statusText.classList.add('status-recording');
+
+    letterDisplay.textContent = LETTERS[0];
+    updateDots(0);
+    currentIdx = 1;
+
+    interval = setInterval(() => {
+      if (currentIdx < LETTERS.length) {
+        letterDisplay.textContent = LETTERS[currentIdx];
+        updateDots(currentIdx);
+        currentIdx++;
+      } else {
+        stopRecording(true); // Auto finished = SAVE
+      }
+    }, 2500);
+  }
+
+  function updateDots(idx) {
+    if(idx === 0) document.querySelectorAll('.dot').forEach(d => d.className = "dot");
+    if (idx > 0) document.getElementById(`dot-${idx-1}`).className = "dot done";
+    document.getElementById(`dot-${idx}`).className = "dot active";
+  }
+
+  function stopRecording(isFinished) {
+    isRecording = false;
+    clearInterval(interval);
+    shouldUpload = isFinished;
+
+    if(mediaRec && mediaRec.state !== "inactive") mediaRec.stop();
+
+    stage.classList.remove('recording');
+    mainBtn.classList.replace('btn-stop', 'btn-dark');
+    btnText.textContent = "Start Recording";
+
+    if (isFinished) {
+        letterDisplay.textContent = "✓";
+        statusText.textContent = "Analyzing & Saving...";
+        statusText.classList.remove('status-recording');
+        mainBtn.disabled = true;
+    } else {
+        letterDisplay.textContent = "अ";
+        document.querySelectorAll('.dot').forEach(d => d.className = "dot");
+    }
+  }
+
+  async function upload() {
+    const blob = new Blob(chunks, { type: 'audio/webm' });
+    const fd = new FormData();
+    fd.append('audio', blob, 'letters.webm');
+
+    try {
+      const res = await fetch('/upload-audio-letters', { method: 'POST', body: fd });
+      if (res.ok) {
+        statusText.textContent = "✅ Successfully Saved!";
+        setTimeout(() => window.location.href = "/audio-scenario", 1500);
+      }
+    } catch {
+        statusText.textContent = "❌ Upload Failed!";
+        mainBtn.disabled = false;
+    }
+  }
+
+  init();
+</script>
 </body>
 </html>
