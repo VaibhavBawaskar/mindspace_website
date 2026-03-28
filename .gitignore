@@ -1,3 +1,115 @@
-.env
+# -----------------------------
+# OS Files
+# -----------------------------
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# -----------------------------
+# Editor/IDE Files
+# -----------------------------
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+*.code-workspace
+
+# -----------------------------
+# Language Specific: Python
+# -----------------------------
 __pycache__/
-*.pyc
+*.py[cod]
+*$py.class
+*.pyo
+*.pyd
+*.pdb
+*.egg-info/
+*.egg
+.eggs/
+*.venv/
+venv/
+ENV/
+env/
+
+# -----------------------------
+# Framework Specific: Flask
+# -----------------------------
+instance/
+*.db
+*.sqlite3
+
+# -----------------------------
+# Secrets & Security
+# -----------------------------
+.env
+.env.*
+*.pem
+*.key
+*.crt
+credentials*
+secrets*
+**/secret*.txt
+config/*.local
+
+# Ignore security audit report if project policy is to keep it private
+SECURITY_AUDIT_REPORT.md
+
+# -----------------------------
+# Build Artifacts
+# -----------------------------
+build/
+dist/
+*.egg
+*.egg-info/
+.eggs/
+
+# -----------------------------
+# Logs & Temporary Files
+# -----------------------------
+*.log
+*.tmp
+*.temp
+*.swp
+*.swo
+*.bak
+*.old
+
+# -----------------------------
+# Dependency and lock files not needed in repo
+# -----------------------------
+node_modules/
+
+# -----------------------------
+# Docker
+# -----------------------------
+.docker/
+docker-compose.override.yml
+docker-compose.*.yml
+docker-compose.*.yaml
+**/docker-compose.yml
+**/docker-compose.yaml
+volume/
+**/volumes/
+
+# -----------------------------
+# CI/CD and caches
+# -----------------------------
+.cache/
+.pytest_cache/
+coverage/
+htmlcov/
+*.cover
+*.coverage
+.nox/
+.tox/
+
+# -----------------------------
+# Misc
+# -----------------------------
+*.db
+**/*.db
+
+# Ensure local environment and secrets are ignored
+.env
+
