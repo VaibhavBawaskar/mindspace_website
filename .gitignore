@@ -74,6 +74,8 @@ dist/
 *.swo
 *.bak
 *.old
+# Backup files should never be committed
+*.bak
 
 # -----------------------------
 # Dependency and lock files not needed in repo
