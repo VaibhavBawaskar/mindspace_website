@@ -69,7 +69,11 @@ mongo = PyMongo(app, tlsCAFile=ca)
 mail = Mail(app)
 bcrypt = Bcrypt(app)
 csrf = CSRFProtect(app)
-limiter = Limiter(app, key_func=get_remote_address, default_limits=['200 per day', '50 per hour'])
+limiter = Limiter(
+    key_func=get_remote_address,
+    default_limits=['200 per day', '50 per hour']
+)
+limiter.init_app(app)
 
 cloudinary.config(
     cloud_name=load_env('CLOUD_NAME'),
