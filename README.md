@@ -23,7 +23,24 @@ MindSpace Web is a Flask-based mental health support application with user regis
 - Cloudinary account
 - SMTP email account with app password
 
-## Environment Variables
+## Local Development Setup
+
+### Quick Start (Linux/Mac)
+```bash
+git clone <repository-url>
+cd mindspace-web
+python -m venv venv
+source venv/bin/activate  # On Windows: venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env
+# Edit .env with your credentials
+flask run
+```
+
+### Windows Setup
+📖 **Detailed Windows setup guide**: [WINDOWS_SETUP_GUIDE.md](WINDOWS_SETUP_GUIDE.md)
+
+### Environment Variables
 
 Create a `.env` file in project root with:
 
