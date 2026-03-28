@@ -110,12 +110,14 @@
                 <div class="d-flex gap-1">
                 <form method="POST" action="{{ url_for('delete_user', user_id=user._id) }}"
                       onsubmit="return confirm('Delete user only?');">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete user">
                     🗑
                   </button>
                 </form>
                 <form method="POST" action="/admin/delete-record/{{ user._id }}"
                       onsubmit="return confirm('Delete FULL record (user + all media) for {{ user.full_name }}?');">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <button type="submit" class="btn btn-sm btn-danger" title="Delete full record" style="font-size:.7rem;">
                     Full Record
                   </button>

@@ -67,6 +67,8 @@
     </div>
 </div>
 
+<input type="hidden" id="csrfToken" value="{{ csrf_token() }}" />
+
 <script>
     document.getElementById('staffRegisterForm').onsubmit = async (e) => {
         e.preventDefault();
@@ -81,7 +83,11 @@
         try {
             const response = await fetch('/api/register-staff', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': document.getElementById('csrfToken').value,
+                    'X-CSRF-Token': document.getElementById('csrfToken').value
+                },
                 body: JSON.stringify(formData)
             });
 

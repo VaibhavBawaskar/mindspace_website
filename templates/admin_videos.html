@@ -194,10 +194,12 @@
 
           <div class="d-flex gap-2 mt-4">
             <form method="POST" action="{{ url_for('delete_video', file_id=f._id|string) }}" class="flex-grow-1">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button type="submit" class="btn btn-del w-100 p-2">Delete Video</button>
             </form>
             {% if f.user_info %}
             <form method="POST" action="{{ url_for('delete_full_record', user_id=f.user_info._id|string) }}" class="flex-grow-1">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button type="submit" class="btn btn-del-full w-100 p-2">Delete All</button>
             </form>
             {% endif %}

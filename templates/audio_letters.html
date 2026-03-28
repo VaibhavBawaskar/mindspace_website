@@ -134,6 +134,7 @@
 </div>
 
 <script>
+  const csrfToken = "{{ csrf_token() }}";
   const LETTERS = ["अ","इ","उ","ए","ओ","अं","अः","ट","श","ष","स","च","य","र","ल","थ","व","ड","ञ","द","ण","न","म","ह","ख"];
   let currentIdx = 0, mediaRec, chunks = [], stream, interval;
   let isRecording = false;
@@ -264,6 +265,7 @@
     const blob = new Blob(chunks, { type: 'audio/webm' });
     const fd = new FormData();
     fd.append('audio', blob, 'letters.webm');
+    fd.append('csrf_token', csrfToken);
 
     try {
       const res = await fetch('/upload-audio-letters', { method: 'POST', body: fd });

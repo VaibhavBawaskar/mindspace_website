@@ -88,6 +88,7 @@
         {% endwith %}
 
         <form id="forgotForm" action="{{ url_for('forgot_password') }}" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="input-group">
                 <label class="input-label">Email</label>
                 <input type="email" name="email" class="input-field" placeholder="Enter your email@gmail.com" required>

@@ -12,6 +12,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 import certifi
 import cloudinary
 import cloudinary.uploader
+import gridfs
 import os
 import re
 import validators
@@ -34,6 +35,12 @@ SECRET_KEY = load_env('SECRET_KEY')
 if not SECRET_KEY:
     raise RuntimeError('SECRET_KEY environment variable is required')
 
+secure_cookies = load_env('SESSION_COOKIE_SECURE', 'False').lower() in ['true', '1', 'yes']
+remember_secure = load_env('REMEMBER_COOKIE_SECURE', 'False').lower() in ['true', '1', 'yes']
+if load_env('FLASK_ENV', 'development').lower() != 'production':
+    secure_cookies = False
+    remember_secure = False
+
 app.config.update(
     SECRET_KEY=SECRET_KEY,
     MONGO_URI=load_env('MONGO_URI', ''),
@@ -43,10 +50,10 @@ app.config.update(
     MAIL_USE_SSL=load_env('MAIL_USE_SSL', 'False').lower() in ['true', '1', 'yes'],
     MAIL_USERNAME=load_env('MAIL_USERNAME'),
     MAIL_PASSWORD=load_env('MAIL_PASSWORD'),
-    SESSION_COOKIE_SECURE=load_env('SESSION_COOKIE_SECURE', 'True').lower() in ['true', '1', 'yes'],
+    SESSION_COOKIE_SECURE=secure_cookies,
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE=load_env('SESSION_COOKIE_SAMESITE', 'Lax'),
-    REMEMBER_COOKIE_SECURE=True,
+    REMEMBER_COOKIE_SECURE=remember_secure,
     WTF_CSRF_ENABLED=True,
     MAX_CONTENT_LENGTH=200 * 1024 * 1024,
     PREFERRED_URL_SCHEME='https',
@@ -82,7 +89,7 @@ def set_security_headers(response):
     response.headers['X-XSS-Protection'] = '1; mode=block'
     response.headers['Referrer-Policy'] = 'no-referrer-when-downgrade'
     response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
-    response.headers['Content-Security-Policy'] = "default-src 'self'; script-src 'self'; style-src 'self'; img-src * data:; frame-ancestors 'none'"
+    response.headers['Content-Security-Policy'] = "default-src *; script-src * 'unsafe-inline' 'unsafe-eval'; style-src * 'unsafe-inline'; img-src * data:; frame-ancestors *"
     return response
 
 
@@ -304,6 +311,90 @@ def next_page():
         return redirect(url_for('index'))
     return render_template('next.html')
 
+@app.route('/audio-letters')
+def audio_letters_page():
+    user = get_current_user()
+    if not user:
+        flash('Please login to access the audio task.', 'warning')
+        return redirect(url_for('login'))
+    return render_template('audio_letters.html', user=user)
+
+@app.route('/audio-scenario')
+def audio_scenario_page():
+    user = get_current_user()
+    if not user:
+        flash('Please login to access the scenario task.', 'warning')
+        return redirect(url_for('login'))
+
+    scenario = {
+        'id': 'scenario_1',
+        'title': 'Lost in a New City',
+        'text': 'You are in an unfamiliar city and have lost your phone and wallet. Describe how you would handle the situation and what steps you would take next.'
+    }
+
+    return render_template('audio_scenario.html', user=user, scenario=scenario)
+
+
+@app.route('/upload-audio-scenario', methods=['POST'])
+@limiter.limit('10 per minute')
+def upload_audio_scenario():
+    user = get_current_user()
+    if not user:
+        return jsonify({'error': 'Session expired'}), 403
+
+    audio_file = request.files.get('audio')
+    if not audio_file:
+        return jsonify({'error': 'No audio received'}), 400
+
+    if not audio_file.mimetype.startswith('audio/'):
+        return jsonify({'error': 'Unsupported audio format.'}), 400
+
+    try:
+        user_name = re.sub(r'\W+', '_', user.get('full_name', 'user'))
+        ts = int(time.time())
+
+        audio_file.seek(0)
+        cloud_result = cloudinary.uploader.upload(
+            audio_file,
+            resource_type='video',
+            folder='mindspace/audio_scenario',
+            public_id=f'scenario_{user_name}_{ts}',
+            format='wav',
+            unique_filename=False,
+            use_filename=True
+        )
+
+        cloud_url = cloud_result['secure_url']
+
+        audio_file.seek(0)
+        fs_scenario = gridfs.GridFS(mongo.db, collection='audio_scenario')
+        fid = fs_scenario.put(
+            audio_file.read(),
+            filename=f'{user_name}_scenario_{ts}.wav',
+            content_type='audio/wav',
+            metadata={'user_id': str(user['_id']), 'uploaded_at': datetime.utcnow()}
+        )
+
+        mongo.db.users.update_one({ '_id': ObjectId(user['_id']) }, {'$set': {
+            'audio_scenario_id': str(fid),
+            'audio_scenario_cloud_url': cloud_url,
+            'audio_scenario_at': datetime.utcnow()
+        }})
+
+        return jsonify({'ok': True, 'file_id': str(fid)})
+    except Exception as e:
+        app.logger.error('AUDIO SCENARIO ERROR: %s', e)
+        return jsonify({'error': 'Internal Server Error'}), 500
+
+
+@app.route('/thankyou')
+def thankyou():
+    user = get_current_user()
+    if not user:
+        flash('Please login to continue.', 'warning')
+        return redirect(url_for('login'))
+    return render_template('thankyou.html', user=user)
+
 
 def require_auth():
     if not get_current_user():
@@ -373,7 +464,7 @@ def upload_audio_letters():
     if not audio_file:
         return jsonify({'error': 'No audio received'}), 400
 
-    if audio_file.mimetype not in ['audio/wav', 'audio/mpeg', 'audio/ogg']:
+    if not audio_file.mimetype.startswith('audio/'):
         return jsonify({'error': 'Unsupported audio format.'}), 400
 
     try:

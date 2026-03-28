@@ -248,6 +248,7 @@
             <div class="d-flex justify-content-between align-items-center mb-3">
               <span class="tag tag-letters">Letters</span>
               <form method="POST" action="/admin/recordings/delete-letters/{{ f._id }}" onsubmit="return confirm('Delete audio?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit" class="btn-del-icon">✕</button>
               </form>
             </div>
@@ -263,6 +264,7 @@
             </div>
             {% if f.user_info %}
             <form method="POST" action="/admin/delete-record/{{ f.user_info._id }}" onsubmit="return confirm('Delete Full Record?');" class="mt-4">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button type="submit" class="btn-del-full w-100">Delete User & All Media</button>
             </form>
             {% endif %}
@@ -284,6 +286,7 @@
             <div class="d-flex justify-content-between align-items-center mb-3">
               <span class="tag tag-scenario">Scenario Response</span>
               <form method="POST" action="/admin/recordings/delete-scenario/{{ f._id }}" onsubmit="return confirm('Delete audio?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit" class="btn-del-icon">✕</button>
               </form>
             </div>
@@ -301,6 +304,7 @@
             </div>
             {% if f.user_info %}
             <form method="POST" action="/admin/delete-record/{{ f.user_info._id }}" onsubmit="return confirm('Delete Full Record?');" class="mt-3">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button type="submit" class="btn-del-full w-100">Delete User Data</button>
             </form>
             {% endif %}

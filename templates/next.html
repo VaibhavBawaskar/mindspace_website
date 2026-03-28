@@ -86,6 +86,7 @@
 </div>
 
 <script>
+  const csrfToken = "{{ csrf_token() }}";
   const activities = [
 {
 
@@ -234,6 +235,7 @@ stuck: "If stuck: What is the very first step I need to take?"
 
     const formData = new FormData();
     formData.append("video", videoBlob, "activity_video.webm");
+    formData.append("csrf_token", csrfToken);
 
     try {
       // Backend API ला व्हिडिओ पाठवणे

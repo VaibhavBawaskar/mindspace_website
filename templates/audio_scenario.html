@@ -131,6 +131,7 @@
   </div>
 
   <input type="hidden" id="scenarioId" value="{{ scenario.id | default('') }}" />
+  <input type="hidden" id="csrfToken" value="{{ csrf_token() }}" />
 
   <div class="record-zone" id="recordZone">
     <div class="voice-sphere-container">
@@ -261,6 +262,7 @@
     formData.append("audio", audioBlob, "response.webm");
     formData.append("transcript", transcript);
     formData.append("scenario_id", document.getElementById("scenarioId").value);
+    formData.append("csrf_token", document.getElementById("csrfToken").value);
 
     try {
       const response = await fetch("/upload-audio-scenario", { method: "POST", body: formData });
